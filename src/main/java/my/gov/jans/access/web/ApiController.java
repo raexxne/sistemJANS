@@ -1,31 +1,61 @@
 package my.gov.jans.access.web;
 
-import my.gov.jans.access.domain.*;
-import my.gov.jans.access.repo.PenggunaRepository;
-import my.gov.jans.access.repo.LokasRepository;
-import my.gov.jans.access.repo.PermohonanRepository;
-import my.gov.jans.access.repo.PenyeliaLojiRepository;
-import my.gov.jans.access.service.AkaunService;
-import my.gov.jans.access.service.PermohonanAccessCodeService;
-import my.gov.jans.access.service.PermohonanService;
+import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.NoSuchElementException;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.Set;
+import java.util.stream.Collectors;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.*;
-import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.bind.annotation.*;
+import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
+
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
-import java.security.SecureRandom;
-import java.nio.charset.StandardCharsets;
-import java.util.*;
-import java.util.stream.Collectors;
+import my.gov.jans.access.domain.JenisLokasi;
+import my.gov.jans.access.domain.Lokasi;
+import my.gov.jans.access.domain.Pelawat;
+import my.gov.jans.access.domain.Pengguna;
+import my.gov.jans.access.domain.PenyeliaLoji;
+import my.gov.jans.access.domain.Permohonan;
+import my.gov.jans.access.domain.Role;
+import my.gov.jans.access.domain.StatusPermohonan;
+import my.gov.jans.access.repo.LokasRepository;
+import my.gov.jans.access.repo.PenggunaRepository;
+import my.gov.jans.access.repo.PenyeliaLojiRepository;
+import my.gov.jans.access.repo.PermohonanRepository;
+import my.gov.jans.access.service.AkaunService;
+import my.gov.jans.access.service.PermohonanAccessCodeService;
+import my.gov.jans.access.service.PermohonanService;
 
 @RestController
 @RequestMapping("/api")
@@ -587,8 +617,14 @@ public class ApiController {
             }
         }
         try {
+            if (body.containsKey("password") && body.get("password") != null
+                    && !body.get("password").trim().isEmpty()) {
+                akaunService.tetapkanKataLaluanPengguna(p.getId(), body.get("password"));
+            }
             penggunaRepository.save(p);
             return ResponseEntity.ok(Map.of("berjaya", true));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.badRequest().body(Map.of("ralat", e.getMessage()));
         } catch (DataIntegrityViolationException e) {
             LOG.error("Gagal mengemas kini pengguna {}", p.getEmail(), e);
             return ResponseEntity.status(HttpStatus.CONFLICT)

@@ -221,6 +221,47 @@
   .admin-modal-body .mb-2 {
     margin-bottom: 14px !important;
   }
+  .admin-password-group {
+    position: relative;
+  }
+  .admin-password-group .form-control {
+    padding-right: 46px;
+  }
+  .admin-password-group .form-control::-ms-reveal,
+  .admin-password-group .form-control::-ms-clear,
+  .admin-password-group .form-control::-webkit-credentials-auto-fill-button,
+  .admin-password-group .form-control::-webkit-textfield-decoration-container,
+  .admin-password-group .form-control::-webkit-reveal,
+  .admin-password-group .form-control::-webkit-password-toggle-button {
+    display: none !important;
+  }
+  .admin-password-toggle {
+    position: absolute;
+    top: 50%;
+    right: 6px;
+    width: 34px;
+    height: 34px;
+    transform: translateY(-50%);
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: #667085;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: color 0.15s ease, background-color 0.15s ease;
+  }
+  .admin-password-toggle i {
+    font-size: 0.95rem;
+  }
+  .admin-password-toggle:hover {
+    background: #eef4fa;
+    color: #00467f;
+  }
+  .admin-password-toggle:focus-visible {
+    outline: 2px solid rgba(13, 110, 253, 0.35);
+    outline-offset: 1px;
+  }
   .setting-help {
     display: inline-flex;
     align-items: center;
@@ -1122,6 +1163,21 @@
       return { overlay, card: overlay.querySelector('.admin-modal-card'), close };
     }
 
+    function bindAdminPasswordToggles(root) {
+      root.querySelectorAll('.admin-password-toggle').forEach((button) => {
+        button.addEventListener('click', () => {
+          const input = root.querySelector(`#${button.dataset.target}`);
+          const icon = button.querySelector('i');
+          if (!input || !icon) return;
+          const isPassword = input.type === 'password';
+          input.type = isPassword ? 'text' : 'password';
+          icon.classList.toggle('fa-eye', !isPassword);
+          icon.classList.toggle('fa-eye-slash', isPassword);
+          button.setAttribute('aria-label', isPassword ? 'Sembunyikan kata laluan' : 'Tunjukkan kata laluan');
+        });
+      });
+    }
+
     function showCreateModal() {
       return new Promise((resolve) => {
         let pendingDaerah = [];
@@ -1129,7 +1185,13 @@
           <form id="create-user-form">
             <div class="mb-2"><label class="form-label">Nama</label><input name="name" class="form-control" required></div>
             <div class="mb-2"><label class="form-label">E-mel</label><input type="email" name="email" class="form-control" required></div>
-            <div class="mb-2"><label class="form-label">Kata Laluan</label><input type="password" name="password" class="form-control" placeholder="Biarkan kosong untuk jana automatik"></div>
+            <div class="mb-2">
+              <label class="form-label" for="create-user-password">Kata Laluan</label>
+              <div class="admin-password-group">
+                <input id="create-user-password" type="password" name="password" class="form-control" placeholder="Biarkan kosong untuk jana automatik" autocomplete="new-password">
+                <button type="button" class="admin-password-toggle" data-target="create-user-password" aria-label="Tunjukkan kata laluan" title="Tunjukkan atau sembunyikan kata laluan"><i class="fas fa-eye"></i></button>
+              </div>
+            </div>
             <div class="mb-2">
               <label class="form-label">Peranan</label>
               <select name="role" id="create-user-role" class="form-select">
@@ -1159,6 +1221,7 @@
         `;
         card.appendChild(footer);
         const form = overlay.querySelector('#create-user-form');
+        bindAdminPasswordToggles(overlay);
         const roleSelect = overlay.querySelector('#create-user-role');
         const daerahRow = overlay.querySelector('#create-user-daerah-row');
         const btnTetapkanDaerah = overlay.querySelector('#btn-create-tetapkan-daerah');
@@ -1287,6 +1350,13 @@
             <div class="mb-2"><label class="form-label">Telefon</label><input name="phone" class="form-control" value="${user.phone || ''}"></div>
             <div class="mb-2"><label class="form-label">Alamat</label><input name="address" class="form-control" value="${user.address || ''}"></div>
             <div class="mb-2">
+              <label class="form-label" for="edit-user-password">Kata Laluan Baharu</label>
+              <div class="admin-password-group">
+                <input id="edit-user-password" type="password" name="password" class="form-control" placeholder="Biarkan kosong untuk kekalkan kata laluan" autocomplete="new-password">
+                <button type="button" class="admin-password-toggle" data-target="edit-user-password" aria-label="Tunjukkan kata laluan" title="Tunjukkan atau sembunyikan kata laluan"><i class="fas fa-eye"></i></button>
+              </div>
+            </div>
+            <div class="mb-2">
               <label class="form-label">Peranan</label>
               <select name="role" id="edit-user-role" class="form-select">
                 <option value="STAFF" ${user.role === 'STAFF' ? 'selected' : ''}>STAFF</option>
@@ -1313,6 +1383,7 @@
         `;
         card.appendChild(footer);
         
+        bindAdminPasswordToggles(overlay);
         const form = overlay.querySelector('#edit-user-form');
         const initialForm = editFormSnapshot(form);
         const roleSelect = overlay.querySelector('#edit-user-role');

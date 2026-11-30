@@ -1,13 +1,5 @@
 package my.gov.jans.access.service;
 
-import my.gov.jans.access.domain.Pengguna;
-import my.gov.jans.access.domain.PasswordResetToken;
-import my.gov.jans.access.repo.PenggunaRepository;
-import my.gov.jans.access.repo.PasswordResetTokenRepository;
-import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
-
 import java.security.SecureRandom;
 import java.time.Instant;
 import java.util.ArrayDeque;
@@ -16,6 +8,15 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import my.gov.jans.access.domain.PasswordResetToken;
+import my.gov.jans.access.domain.Pengguna;
+import my.gov.jans.access.repo.PasswordResetTokenRepository;
+import my.gov.jans.access.repo.PenggunaRepository;
 
 @Service
 public class AkaunService {
@@ -194,6 +195,31 @@ public class AkaunService {
             sejarah.removeFirst();
         }
         sejarah.addLast(hashBaharu);
+    }
+
+    @Transactional
+    public void tetapkanKataLaluanPengguna(Long userId, String kataLaluanBaharu) {
+        Pengguna pengguna = penggunaRepository.findById(Objects.requireNonNull(userId))
+                .orElseThrow(() -> new IllegalArgumentException("Pengguna tidak ditemui"));
+
+        String kataLaluan = Optional.ofNullable(kataLaluanBaharu).orElse("").trim();
+        if (kataLaluan.isEmpty()) {
+            throw new IllegalArgumentException("Kata laluan baharu diperlukan");
+        }
+        if (kataLaluan.length() < 8 || kataLaluan.length() > 12) {
+            throw new IllegalArgumentException("Kata laluan mesti mempunyai 8 hingga 12 aksara");
+        }
+        if (!kataLaluan.matches("^(?=.*[a-z])(?=.*[A-Z])(?=.*\\d)(?=.*[^A-Za-z0-9]).+$")) {
+            throw new IllegalArgumentException(
+                    "Kata laluan mesti mengandungi huruf besar, huruf kecil, nombor dan simbol");
+        }
+        if (mengandungiTigaAksaraBerturutan(kataLaluan)) {
+            throw new IllegalArgumentException(
+                    "Kata laluan tidak boleh mengandungi urutan 3 aksara berturutan seperti 123 atau abc");
+        }
+
+        pengguna.setPasswordHash(passwordEncoder.encode(kataLaluan));
+        penggunaRepository.save(pengguna);
     }
 
     private String normalisasiEmail(String email) {
