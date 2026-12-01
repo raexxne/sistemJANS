@@ -823,9 +823,21 @@
             <h1 class="h4 fw-bold mb-1 text-dark">Dashboard Cawangan Pengeluaran</h1>
             <p class="mb-0 text-muted">Pusat operasi permohonan lawatan.</p>
           </div>
-          <div class="text-muted small text-end">
-            <div><i class="fas fa-calendar-day me-1"></i><span id="dashboard-today"></span></div>
-            <div><i class="fas fa-rotate me-1"></i>Dikemas kini <span id="dashboard-updated">-</span></div>
+          <div class="d-flex flex-wrap align-items-end justify-content-end gap-2">
+            <div>
+              <label class="form-label small mb-1" for="petugas-bulan">Bulan permohonan</label>
+              <select id="petugas-bulan" class="form-select form-select-sm">
+                <option value="">Semua bulan</option>
+                <option value="1">Januari</option><option value="2">Februari</option><option value="3">Mac</option>
+                <option value="4">April</option><option value="5">Mei</option><option value="6">Jun</option>
+                <option value="7">Julai</option><option value="8">Ogos</option><option value="9">September</option>
+                <option value="10">Oktober</option><option value="11">November</option><option value="12">Disember</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label small mb-1" for="petugas-tahun">Tahun permohonan</label>
+              <select id="petugas-tahun" class="form-select form-select-sm"><option value="">Semua tahun</option></select>
+            </div>
           </div>
         </div>
       </div>
@@ -1444,7 +1456,9 @@
       return {
         keyword: document.querySelector('#filter-keyword')?.value?.trim().toLowerCase() || '',
         filterDate: document.querySelector('#filter-date')?.value || '',
-        filterStatus: document.querySelector('#filter-status')?.value || ''
+        filterStatus: document.querySelector('#filter-status')?.value || '',
+        month: document.querySelector('#petugas-bulan')?.value || '',
+        year: document.querySelector('#petugas-tahun')?.value || ''
       };
     }
 
@@ -1464,6 +1478,15 @@
       const keyword = filters.keyword || '';
       const filterDate = filters.filterDate || '';
       const filterStatus = filters.filterStatus || '';
+      const month = filters.month || '';
+      const year = filters.year || '';
+
+      if (month || year) {
+        const date = new Date(item.applicationDate || item.tarikhPermohonan || item.tarikhHantar || item.createdAt || item.tarikh || item.visitDate);
+        if (Number.isNaN(date.getTime())) return false;
+        if (year && String(date.getFullYear()) !== year) return false;
+        if (month && String(date.getMonth() + 1) !== month) return false;
+      }
 
       if (keyword && !getSearchableText(item).includes(keyword)) {
         return false;
@@ -2530,6 +2553,7 @@
         }));
         all.sort((a, b) => b._sortDate - a._sortDate);
         allApplications = all;
+        updatePetugasDashboard(allApplications);
         kppReturnedApplications = all.filter(isKppReturnedApplication);
         updateKppNotification(kppReturnedApplications);
 
@@ -2629,31 +2653,57 @@
         if (!response.ok) return;
         const applications = await response.json();
         allApplications = applications;
-        const review = getReviewCounts(applications);
-        const waitingDirector = applications.filter((item) => item.status === 'MENUNGGU_PENGARAH').length;
-        const approved = applications.filter((item) => ['DILULUSKAN', 'PAS_DIKELUARKAN'].includes(item.status)).length;
-        const rejected = applications.filter((item) => item.status === 'DITOLAK').length;
-        const completed = applications.filter((item) => item.status === 'SELESAI').length;
+        populatePetugasYears(applications);
+        updatePetugasDashboard(applications);
         kppReturnedApplications = applications.filter(isKppReturnedApplication);
         updateKppNotification(kppReturnedApplications);
-        document.querySelector('#stat-total').textContent = applications.length;
-        document.querySelector('#stat-approved').textContent = approved;
-        document.querySelector('#stat-rejected').textContent = rejected;
-        document.querySelector('#stat-pending-review').textContent = review.reviewed;
-        document.querySelector('#stat-pending-unreviewed').textContent = review.pending;
-        document.querySelector('#stat-waiting-director').textContent = waitingDirector;
-        document.querySelector('#stat-completed').textContent = completed;
-        document.querySelector('#dashboard-today').textContent = new Date().toLocaleDateString('ms-MY', {
-          day: '2-digit', month: 'long', year: 'numeric'
-        });
-        document.querySelector('#dashboard-updated').textContent = new Date().toLocaleTimeString('ms-MY', {
-          hour: '2-digit', minute: '2-digit'
-        });
-        renderPieChart(applications);
-        renderCategoryChart(applications);
       } catch (error) {
         console.error('Error loading dashboard stats:', error);
       }
+    }
+
+    function populatePetugasYears(applications) {
+      const select = document.querySelector('#petugas-tahun');
+      if (!select) return;
+      const selected = select.value;
+      const years = [...new Set(applications.map((item) => {
+        const date = new Date(item.applicationDate || item.tarikhPermohonan || item.createdAt || item.visitDate);
+        return Number.isNaN(date.getTime()) ? null : date.getFullYear();
+      }).filter(Boolean))].sort((a, b) => b - a);
+      select.innerHTML = '<option value="">Semua tahun</option>' +
+        years.map((year) => `<option value="${year}">${year}</option>`).join('');
+      if (years.map(String).includes(selected)) select.value = selected;
+    }
+
+    function getPetugasPeriodApplications(applications) {
+      const month = document.querySelector('#petugas-bulan')?.value || '';
+      const year = document.querySelector('#petugas-tahun')?.value || '';
+      return applications.filter((item) => {
+        if (!month && !year) return true;
+        const date = new Date(item.applicationDate || item.tarikhPermohonan || item.tarikhHantar || item.createdAt || item.tarikh || item.visitDate);
+        if (Number.isNaN(date.getTime())) return false;
+        if (year && String(date.getFullYear()) !== year) return false;
+        if (month && String(date.getMonth() + 1) !== month) return false;
+        return true;
+      });
+    }
+
+    function updatePetugasDashboard(applications) {
+      const periodApplications = getPetugasPeriodApplications(applications);
+      const review = getReviewCounts(periodApplications);
+      document.querySelector('#stat-total').textContent = periodApplications.length;
+      document.querySelector('#stat-approved').textContent =
+        periodApplications.filter((item) => ['DILULUSKAN', 'PAS_DIKELUARKAN'].includes(item.status)).length;
+      document.querySelector('#stat-rejected').textContent =
+        periodApplications.filter((item) => item.status === 'DITOLAK').length;
+      document.querySelector('#stat-pending-review').textContent = review.reviewed;
+      document.querySelector('#stat-pending-unreviewed').textContent = review.pending;
+      document.querySelector('#stat-waiting-director').textContent =
+        periodApplications.filter((item) => item.status === 'MENUNGGU_PENGARAH').length;
+      document.querySelector('#stat-completed').textContent =
+        periodApplications.filter((item) => item.status === 'SELESAI').length;
+      renderPieChart(periodApplications);
+      renderCategoryChart(periodApplications);
     }
 
     function debounce(fn, delay) {
@@ -2686,9 +2736,12 @@
         if (keywordInput) keywordInput.value = '';
         if (dateInput) dateInput.value = '';
         if (statusInput) statusInput.value = '';
+        if (document.querySelector('#petugas-bulan')) document.querySelector('#petugas-bulan').value = '';
+        if (document.querySelector('#petugas-tahun')) document.querySelector('#petugas-tahun').value = '';
         selectedApplicationIds.clear();
         updateBulkSelectionUI();
         apply();
+        updatePetugasDashboard(allApplications);
       });
 
       keywordInput?.addEventListener('input', applyDebounced);
@@ -2718,6 +2771,13 @@
       bindFilterEvents();
       bindBulkSelectionEvents();
       bindPaginationEvents();
+      ['#petugas-bulan', '#petugas-tahun'].forEach((selector) => {
+        document.querySelector(selector)?.addEventListener('change', () => {
+          currentPage = 1;
+          updatePetugasDashboard(allApplications);
+          loadPermohonanTable();
+        });
+      });
       await loadPermohonanTable();
 
       const reopenId = sessionStorage.getItem('petugasReopenId');

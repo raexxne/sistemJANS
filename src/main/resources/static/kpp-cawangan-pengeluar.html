@@ -39,6 +39,29 @@
         <span class="badge bg-info fs-6" id="jumlah">0 permohonan</span>
       </div>
       <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div style="min-width:280px;max-width:420px;width:100%;">
+            <label class="form-label mb-1" for="cari-kpp">Cari permohonan</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+              <input id="cari-kpp" type="search" class="form-control" placeholder="Cari no. permohonan, organisasi, lokasi, tarikh atau komen CGSO">
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div id="pagination-summary-kpp" class="text-muted small">Sila tunggu...</div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <label class="form-label mb-0 small text-muted" for="page-size-kpp">Paparkan</label>
+            <select id="page-size-kpp" class="form-select form-select-sm" style="width:auto;min-width:90px;">
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <nav aria-label="Pagination senarai KPP Cawangan Pengeluaran">
+              <ul id="pagination-nav-kpp" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-bordered table-hover align-middle">
             <thead class="table-light">
@@ -89,6 +112,9 @@
   <script src="js/csrf.js"></script>
   <script>
     let pilihan = null;
+    let senaraiKpp = [];
+    let halamanKpp = 1;
+    let saizKpp = 20;
     const modal = () => bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal'));
 
     function showLoadingPopover() {
@@ -158,25 +184,91 @@
     }
     async function muatSenarai() {
       const r = await fetch('api/kpp/permohonan');
-      const list = r.ok ? await r.json() : [];
-      document.getElementById('jumlah').textContent = `${list.length} permohonan`;
+      senaraiKpp = r.ok ? await r.json() : [];
+      document.getElementById('jumlah').textContent = `${senaraiKpp.length} permohonan`;
+      renderSenaraiKpp();
+    }
+
+    function renderSenaraiKpp() {
+      const kataKunci = (document.getElementById('cari-kpp')?.value || '').trim().toLowerCase();
+      const filtered = senaraiKpp.filter(p => {
+        if (!kataKunci) return true;
+        const searchable = [p.nomborPermohonan, p.organisation, p.locationName, p.visitDate, p.cgsoNote]
+          .map(value => String(value ?? '').toLowerCase())
+          .join(' ');
+        return searchable.includes(kataKunci);
+      });
+
+      const jumlahHalaman = Math.max(1, Math.ceil(filtered.length / saizKpp));
+      if (halamanKpp > jumlahHalaman) halamanKpp = jumlahHalaman;
+      const mula = (halamanKpp - 1) * saizKpp;
+      const list = filtered.slice(mula, mula + saizKpp);
       const tbody = document.getElementById('senarai');
       tbody.innerHTML = '';
-      if (!list.length) {
+      if (!filtered.length) {
         tbody.innerHTML = '<tr><td colspan="6" class="text-center text-muted">Tiada permohonan menunggu semakan KPP.</td></tr>';
-        return;
+      } else {
+        list.forEach(p => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="fw-semibold">${esc(p.nomborPermohonan)}</td>
+            <td>${esc(p.organisation)}</td>
+            <td>${esc(p.locationName)}</td>
+            <td>${esc(p.visitDate)}</td>
+            <td>${esc(p.cgsoNote)}</td>
+            <td class="text-center"><button class="btn btn-sm btn-outline-primary" title="Lihat butiran"><i class="fas fa-eye"></i></button></td>`;
+          tr.querySelector('button').addEventListener('click', () => lihat(p));
+          tbody.appendChild(tr);
+        });
       }
-      list.forEach(p => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td class="fw-semibold">${esc(p.nomborPermohonan)}</td>
-          <td>${esc(p.organisation)}</td>
-          <td>${esc(p.locationName)}</td>
-          <td>${esc(p.visitDate)}</td>
-          <td>${esc(p.cgsoNote)}</td>
-          <td class="text-center"><button class="btn btn-sm btn-outline-primary" title="Lihat butiran"><i class="fas fa-eye"></i></button></td>`;
-        tr.querySelector('button').addEventListener('click', () => lihat(p));
-        tbody.appendChild(tr);
+
+      const summary = document.getElementById('pagination-summary-kpp');
+      if (!filtered.length) {
+        summary.textContent = 'Tiada rekod dipaparkan.';
+      } else {
+        const akhir = Math.min(mula + saizKpp, filtered.length);
+        summary.textContent = `Menunjukkan ${mula + 1}-${akhir} daripada ${filtered.length} permohonan.`;
+      }
+      if (!filtered.length) {
+        document.getElementById('pagination-nav-kpp').innerHTML = '';
+      } else {
+        renderPaginationKpp(jumlahHalaman);
+      }
+    }
+
+    function renderPaginationKpp(jumlahHalaman) {
+      const nav = document.getElementById('pagination-nav-kpp');
+      if (!nav) return;
+      const buttons = [];
+      buttons.push(`<li class="page-item ${halamanKpp === 1 ? 'disabled' : ''}"><button type="button" class="page-link" data-page="prev" ${halamanKpp === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button></li>`);
+      let mula = Math.max(1, halamanKpp - 2);
+      let akhir = Math.min(jumlahHalaman, mula + 4);
+      if (akhir - mula + 1 < 5) mula = Math.max(1, akhir - 4);
+      for (let page = mula; page <= akhir; page += 1) {
+        buttons.push(`<li class="page-item ${page === halamanKpp ? 'active' : ''}"><button type="button" class="page-link" data-page="${page}">${page}</button></li>`);
+      }
+      buttons.push(`<li class="page-item ${halamanKpp === jumlahHalaman ? 'disabled' : ''}"><button type="button" class="page-link" data-page="next" ${halamanKpp === jumlahHalaman ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button></li>`);
+      nav.innerHTML = buttons.join('');
+    }
+
+    function bindControlsKpp() {
+      document.getElementById('cari-kpp')?.addEventListener('input', () => {
+        halamanKpp = 1;
+        renderSenaraiKpp();
+      });
+      document.getElementById('page-size-kpp')?.addEventListener('change', event => {
+        saizKpp = Number(event.target.value) || 20;
+        halamanKpp = 1;
+        renderSenaraiKpp();
+      });
+      document.getElementById('pagination-nav-kpp')?.addEventListener('click', event => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        const target = button.dataset.page;
+        if (target === 'prev') halamanKpp -= 1;
+        else if (target === 'next') halamanKpp += 1;
+        else halamanKpp = Number(target) || 1;
+        renderSenaraiKpp();
       });
     }
     async function lihat(p) {
@@ -319,7 +411,11 @@
         type: 'success'
       });
     });
-    document.addEventListener('DOMContentLoaded', async () => { await muatProfil(); await muatSenarai(); });
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindControlsKpp();
+      await muatProfil();
+      await muatSenarai();
+    });
   </script>
 </body>
 </html>

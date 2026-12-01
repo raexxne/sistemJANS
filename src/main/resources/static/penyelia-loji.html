@@ -320,8 +320,28 @@
   <main class="internal-main flex-grow-1" style="margin-top: 0.5rem;">
     <section class="pt-2 pb-2">
       <div class="container-fluid">
-        <h1 class="h4 fw-bold mb-1 text-dark">Dashboard Penyelia Loji</h1>
-        <p id="daerah-seliaan" class="mb-0 text-muted">Memuatkan daerah seliaan anda...</p>
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-3">
+          <div>
+            <h1 class="h4 fw-bold mb-1 text-dark">Dashboard Penyelia Loji</h1>
+            <p id="daerah-seliaan" class="mb-0 text-muted">Memuatkan daerah seliaan anda...</p>
+          </div>
+          <div class="d-flex gap-2 align-items-end">
+            <div>
+              <label class="form-label small mb-1" for="penyelia-bulan">Bulan permohonan</label>
+              <select id="penyelia-bulan" class="form-select form-select-sm">
+                <option value="">Semua bulan</option>
+                <option value="1">Januari</option><option value="2">Februari</option><option value="3">Mac</option>
+                <option value="4">April</option><option value="5">Mei</option><option value="6">Jun</option>
+                <option value="7">Julai</option><option value="8">Ogos</option><option value="9">September</option>
+                <option value="10">Oktober</option><option value="11">November</option><option value="12">Disember</option>
+              </select>
+            </div>
+            <div>
+              <label class="form-label small mb-1" for="penyelia-tahun">Tahun permohonan</label>
+              <select id="penyelia-tahun" class="form-select form-select-sm"><option value="">Semua tahun</option></select>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -989,11 +1009,63 @@
       SELESAI: 'Selesai'
     };
 
+    function populatePenyeliaYears(applications) {
+      const select = document.querySelector('#penyelia-tahun');
+      if (!select) return;
+      const selected = select.value;
+      const years = [...new Set(applications.map((item) => {
+        const date = new Date(item.applicationDate || item.createdAt || item.visitDate);
+        return Number.isNaN(date.getTime()) ? null : date.getFullYear();
+      }).filter(Boolean))].sort((a, b) => b - a);
+      select.innerHTML = '<option value="">Semua tahun</option>' +
+        years.map((year) => `<option value="${year}">${year}</option>`).join('');
+      if (years.map(String).includes(selected)) select.value = selected;
+    }
+
+    function getPenyeliaPeriodApplications(applications) {
+      const month = document.querySelector('#penyelia-bulan')?.value || '';
+      const year = document.querySelector('#penyelia-tahun')?.value || '';
+      return applications.filter((item) => {
+        if (!month && !year) return true;
+        const date = new Date(item.applicationDate || item.createdAt || item.visitDate);
+        if (Number.isNaN(date.getTime())) return false;
+        if (year && String(date.getFullYear()) !== year) return false;
+        if (month && String(date.getMonth() + 1) !== month) return false;
+        return true;
+      });
+    }
+
+    function updatePenyeliaDashboard(applications) {
+      const periodApplications = getPenyeliaPeriodApplications(applications);
+      const review = getReviewCounts(periodApplications);
+      document.querySelector('#stat-total').textContent = periodApplications.length;
+      document.querySelector('#stat-pending-review').textContent = review.reviewed;
+      document.querySelector('#stat-pending-unreviewed').textContent = review.pending;
+      document.querySelector('#stat-waiting-director').textContent =
+        periodApplications.filter((item) => item.status === 'MENUNGGU_PENGARAH').length;
+      document.querySelector('#stat-pas-issued').textContent =
+        periodApplications.filter((item) => item.status === 'PAS_DIKELUARKAN').length;
+      document.querySelector('#stat-completed').textContent =
+        periodApplications.filter((item) => item.status === 'SELESAI').length;
+      document.querySelector('#stat-rejected').textContent =
+        periodApplications.filter((item) => item.status === 'DITOLAK').length;
+      renderPieChart(periodApplications);
+      renderStatusTrendChart(periodApplications);
+    }
+
     function applyFilters() {
       const keyword = (document.querySelector('#permohonan-search')?.value || '').trim().toLowerCase();
       const dateValue = document.querySelector('#permohonan-date-search')?.value || '';
+      const month = document.querySelector('#penyelia-bulan')?.value || '';
+      const year = document.querySelector('#penyelia-tahun')?.value || '';
       filteredApplications = cachedApplications.filter((item) => {
         if (dateValue && String(item.visitDate || '').slice(0, 10) !== dateValue) return false;
+        if (month || year) {
+          const date = new Date(item.applicationDate || item.createdAt || item.visitDate);
+          if (Number.isNaN(date.getTime())) return false;
+          if (year && String(date.getFullYear()) !== year) return false;
+          if (month && String(date.getMonth() + 1) !== month) return false;
+        }
         if (!keyword) return true;
         const statusLabel = STATUS_LABELS[(item.status || '').toUpperCase()] || item.status || '';
         return `${item.organisation || ''} ${item.locationName || ''} ${statusLabel}`.toLowerCase().includes(keyword);
@@ -1008,25 +1080,10 @@
         const response = await fetch('api/penyelia/permohonan');
         if (!response.ok) throw new Error('Gagal memuat senarai permohonan');
         const applications = await response.json();
-
-        const review = getReviewCounts(applications);
-        const waitingDirector = applications.filter((item) => item.status === 'MENUNGGU_PENGARAH').length;
-        const pasIssued = applications.filter((item) => item.status === 'PAS_DIKELUARKAN').length;
-        const completed = applications.filter((item) => item.status === 'SELESAI').length;
-        const rejected = applications.filter((item) => item.status === 'DITOLAK').length;
-
-        document.querySelector('#stat-total').textContent = applications.length;
-        document.querySelector('#stat-pending-review').textContent = review.reviewed;
-        document.querySelector('#stat-pending-unreviewed').textContent = review.pending;
-        document.querySelector('#stat-waiting-director').textContent = waitingDirector;
-        document.querySelector('#stat-pas-issued').textContent = pasIssued;
-        document.querySelector('#stat-completed').textContent = completed;
-        document.querySelector('#stat-rejected').textContent = rejected;
-        renderPieChart(applications);
-        renderStatusTrendChart(applications);
-
         applications.sort((a, b) => new Date(b.visitDate || 0) - new Date(a.visitDate || 0));
         cachedApplications = applications;
+        populatePenyeliaYears(applications);
+        updatePenyeliaDashboard(applications);
         currentPage = 1;
         renderTablePage();
       } catch (error) {
@@ -1182,12 +1239,18 @@
       window.addEventListener('storage', async (event) => {
         if (event.key !== 'statusSettingsUpdated') return;
         await loadStatusSettings();
-        renderPieChart(cachedApplications);
-        renderStatusTrendChart(cachedApplications);
+        updatePenyeliaDashboard(cachedApplications);
         renderTablePage();
       });
       loadProfile();
       bindPaginationEvents();
+      ['#penyelia-bulan', '#penyelia-tahun'].forEach((sel) => {
+        document.querySelector(sel)?.addEventListener('change', () => {
+          currentPage = 1;
+          updatePenyeliaDashboard(cachedApplications);
+          renderTablePage();
+        });
+      });
       ['#permohonan-search', '#permohonan-date-search'].forEach((sel) => {
         document.querySelector(sel)?.addEventListener('input', () => {
           currentPage = 1;

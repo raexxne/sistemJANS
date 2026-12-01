@@ -39,6 +39,29 @@
         <span class="badge bg-primary fs-6" id="jumlah">0 permohonan</span>
       </div>
       <div class="card-body">
+        <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+          <div style="min-width:280px;max-width:420px;width:100%;">
+            <label class="form-label mb-1" for="cari-cgso">Cari permohonan</label>
+            <div class="input-group">
+              <span class="input-group-text"><i class="fas fa-magnifying-glass"></i></span>
+              <input id="cari-cgso" type="search" class="form-control" placeholder="Cari no. permohonan, organisasi, lokasi atau tarikh">
+            </div>
+          </div>
+        </div>
+        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+          <div id="pagination-summary-cgso" class="text-muted small">Sila tunggu...</div>
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <label class="form-label mb-0 small text-muted" for="page-size-cgso">Paparkan</label>
+            <select id="page-size-cgso" class="form-select form-select-sm" style="width:auto;min-width:90px;">
+              <option value="20">20</option>
+              <option value="50">50</option>
+              <option value="100">100</option>
+            </select>
+            <nav aria-label="Pagination senarai CGSO">
+              <ul id="pagination-nav-cgso" class="pagination pagination-sm mb-0"></ul>
+            </nav>
+          </div>
+        </div>
         <div class="table-responsive">
           <table class="table table-bordered table-hover align-middle">
             <thead class="table-light">
@@ -95,6 +118,9 @@
   <script src="js/csrf.js"></script>
   <script>
     let pilihan = null;
+    let senaraiCgso = [];
+    let halamanCgso = 1;
+    let saizCgso = 20;
     const modal = () => bootstrap.Modal.getOrCreateInstance(document.getElementById('detailModal'));
 
     function showLoadingPopover() {
@@ -172,24 +198,90 @@
     }
     async function muatSenarai() {
       const r = await fetch('api/cgso/permohonan');
-      const list = r.ok ? await r.json() : [];
-      document.getElementById('jumlah').textContent = `${list.length} permohonan`;
+      senaraiCgso = r.ok ? await r.json() : [];
+      document.getElementById('jumlah').textContent = `${senaraiCgso.length} permohonan`;
+      renderSenaraiCgso();
+    }
+
+    function renderSenaraiCgso() {
+      const kataKunci = (document.getElementById('cari-cgso')?.value || '').trim().toLowerCase();
+      const filtered = senaraiCgso.filter(p => {
+        if (!kataKunci) return true;
+        const searchable = [p.nomborPermohonan, p.organisation, p.locationName, p.visitDate]
+          .map(value => String(value ?? '').toLowerCase())
+          .join(' ');
+        return searchable.includes(kataKunci);
+      });
+
+      const jumlahHalaman = Math.max(1, Math.ceil(filtered.length / saizCgso));
+      if (halamanCgso > jumlahHalaman) halamanCgso = jumlahHalaman;
+      const mula = (halamanCgso - 1) * saizCgso;
+      const list = filtered.slice(mula, mula + saizCgso);
       const tbody = document.getElementById('senarai');
       tbody.innerHTML = '';
-      if (!list.length) {
+      if (!filtered.length) {
         tbody.innerHTML = '<tr><td colspan="5" class="text-center text-muted">Tiada permohonan menunggu semakan CGSO.</td></tr>';
-        return;
+      } else {
+        list.forEach(p => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td class="fw-semibold">${esc(p.nomborPermohonan)}</td>
+            <td>${esc(p.organisation)}</td>
+            <td>${esc(p.locationName)}</td>
+            <td>${esc(p.visitDate)}</td>
+            <td class="text-center"><button class="btn btn-sm btn-outline-primary" title="Lihat butiran"><i class="fas fa-eye"></i></button></td>`;
+          tr.querySelector('button').addEventListener('click', () => lihat(p));
+          tbody.appendChild(tr);
+        });
       }
-      list.forEach(p => {
-        const tr = document.createElement('tr');
-        tr.innerHTML = `
-          <td class="fw-semibold">${esc(p.nomborPermohonan)}</td>
-          <td>${esc(p.organisation)}</td>
-          <td>${esc(p.locationName)}</td>
-          <td>${esc(p.visitDate)}</td>
-          <td class="text-center"><button class="btn btn-sm btn-outline-primary" title="Lihat butiran"><i class="fas fa-eye"></i></button></td>`;
-        tr.querySelector('button').addEventListener('click', () => lihat(p));
-        tbody.appendChild(tr);
+
+      const summary = document.getElementById('pagination-summary-cgso');
+      if (!filtered.length) {
+        summary.textContent = 'Tiada rekod dipaparkan.';
+      } else {
+        const akhir = Math.min(mula + saizCgso, filtered.length);
+        summary.textContent = `Menunjukkan ${mula + 1}-${akhir} daripada ${filtered.length} permohonan.`;
+      }
+      if (!filtered.length) {
+        document.getElementById('pagination-nav-cgso').innerHTML = '';
+      } else {
+        renderPaginationCgso(jumlahHalaman);
+      }
+    }
+
+    function renderPaginationCgso(jumlahHalaman) {
+      const nav = document.getElementById('pagination-nav-cgso');
+      if (!nav) return;
+      const buttons = [];
+      buttons.push(`<li class="page-item ${halamanCgso === 1 ? 'disabled' : ''}"><button type="button" class="page-link" data-page="prev" ${halamanCgso === 1 ? 'disabled' : ''}><i class="fas fa-chevron-left"></i></button></li>`);
+      let mula = Math.max(1, halamanCgso - 2);
+      let akhir = Math.min(jumlahHalaman, mula + 4);
+      if (akhir - mula + 1 < 5) mula = Math.max(1, akhir - 4);
+      for (let page = mula; page <= akhir; page += 1) {
+        buttons.push(`<li class="page-item ${page === halamanCgso ? 'active' : ''}"><button type="button" class="page-link" data-page="${page}">${page}</button></li>`);
+      }
+      buttons.push(`<li class="page-item ${halamanCgso === jumlahHalaman ? 'disabled' : ''}"><button type="button" class="page-link" data-page="next" ${halamanCgso === jumlahHalaman ? 'disabled' : ''}><i class="fas fa-chevron-right"></i></button></li>`);
+      nav.innerHTML = buttons.join('');
+    }
+
+    function bindControlsCgso() {
+      document.getElementById('cari-cgso')?.addEventListener('input', () => {
+        halamanCgso = 1;
+        renderSenaraiCgso();
+      });
+      document.getElementById('page-size-cgso')?.addEventListener('change', event => {
+        saizCgso = Number(event.target.value) || 20;
+        halamanCgso = 1;
+        renderSenaraiCgso();
+      });
+      document.getElementById('pagination-nav-cgso')?.addEventListener('click', event => {
+        const button = event.target.closest('button[data-page]');
+        if (!button) return;
+        const target = button.dataset.page;
+        if (target === 'prev') halamanCgso -= 1;
+        else if (target === 'next') halamanCgso += 1;
+        else halamanCgso = Number(target) || 1;
+        renderSenaraiCgso();
       });
     }
     async function lihat(p) {
@@ -332,7 +424,11 @@
         type: 'success'
       });
     });
-    document.addEventListener('DOMContentLoaded', async () => { await muatProfil(); await muatSenarai(); });
+    document.addEventListener('DOMContentLoaded', async () => {
+      bindControlsCgso();
+      await muatProfil();
+      await muatSenarai();
+    });
   </script>
 </body>
 </html>
