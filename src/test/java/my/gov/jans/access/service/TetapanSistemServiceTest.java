@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -54,6 +55,31 @@ class TetapanSistemServiceTest {
                 Map.of("key", "notis-air", "value", Map.of("title", "Notis")));
         assertEquals("notis-air", result.get("key"));
         verify(repository).saveAndFlush(any(TetapanSistem.class));
+    }
+
+    @Test
+    void hidesInternalSemakanStaffStatusFromAdminAndPublicLists() {
+        TetapanSistem dihantar = statusSetting();
+        TetapanSistem semakanStaff = statusSetting();
+        semakanStaff.setId(2L);
+        semakanStaff.setSettingKey("SEMAKAN_STAFF");
+        when(repository.findAllByCategoryOrderByIdAsc("status"))
+                .thenReturn(List.of(dihantar, semakanStaff));
+
+        assertEquals(List.of("DIHANTAR"),
+                service.list("status").stream().map(item -> String.valueOf(item.get("key"))).toList());
+        assertEquals(List.of("DIHANTAR"),
+                service.listPublic("status").stream().map(item -> String.valueOf(item.get("key"))).toList());
+    }
+
+    @Test
+    void preventsDeletingInternalSemakanStaffStatus() {
+        TetapanSistem semakanStaff = statusSetting();
+        semakanStaff.setSettingKey("SEMAKAN_STAFF");
+        when(repository.findById(2L)).thenReturn(Optional.of(semakanStaff));
+
+        assertThrows(IllegalArgumentException.class,
+                () -> service.delete("status", 2L));
     }
 
     private TetapanSistem statusSetting() {

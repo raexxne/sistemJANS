@@ -1902,7 +1902,9 @@
         const response = await fetch(`api/admin/settings/${encodeURIComponent(category)}`);
         const result = await response.json();
         if (!response.ok) throw new Error(result.ralat || 'Gagal memuat tetapan');
-        currentSettings = result;
+        currentSettings = category === 'status'
+          ? result.filter((item) => item.key !== 'SEMAKAN_STAFF')
+          : result;
         renderSettings();
       } catch (error) {
         tbody.innerHTML = `<tr><td colspan="${config.columns.length}" class="text-center text-danger">${settingEscape(error.message)}</td></tr>`;
@@ -1936,6 +1938,7 @@
             `<span class="badge bg-${value.enabled ? 'success' : 'secondary'}">${value.enabled ? 'Aktif' : 'Nyahaktif'}</span>`
           ];
         case 'status':
+          if (item.key === 'SEMAKAN_STAFF') return [];
           const reviewedPreview = item.key === 'DIHANTAR'
             ? `<div class="mt-1"><span class="badge" style="${StatusColors.badgeStyle(value.reviewedColor || 'primary')}">${settingEscape(value.label || item.key)}</span> <small class="text-muted">Sudah disemak</small></div>`
             : '';

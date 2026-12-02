@@ -90,7 +90,7 @@ test('both dashboards count reviewed and unreviewed applications separately', as
   for (const file of ['petugas.html', 'penyelia-loji.html']) {
     const html = fs.readFileSync(path.join(root, file), 'utf8');
     const staff = file === 'petugas.html';
-    const start = html.indexOf(staff ? '    async function loadDashboardStats()' : '    async function loadPenyeliaTable()');
+    const start = html.indexOf(staff ? '    async function loadDashboardStats()' : '    const STATUS_LABELS =');
     const end = html.indexOf(staff ? '    function debounce(' : '    function renderTablePage()', start);
     const elements = {};
     const context = vm.createContext({
@@ -107,6 +107,14 @@ test('both dashboards count reviewed and unreviewed applications separately', as
     assert.equal(elements['#stat-total'].textContent, 4);
     assert(!html.includes('id="pie-legend"'));
   }
+});
+
+test('admin status configuration consolidates waiting review into one DIHANTAR row', () => {
+  const html = fs.readFileSync(path.join(root, 'admin.html'), 'utf8');
+  assert.match(html, /item\.key !== 'SEMAKAN_STAFF'/);
+  assert.match(html, /Sudah disemak/);
+  assert.match(html, /Belum disemak/);
+  assert.doesNotMatch(html, /<option[^>]*SEMAKAN_STAFF/);
 });
 
 test('settings fields provide help and preserve existing colors in the picker', () => {
@@ -256,6 +264,7 @@ test('open dashboard tabs reload settings and redraw charts after an admin edit'
       loadPermohonanTable: async () => { calls.push('table'); },
       renderPieChart: () => { calls.push('pie'); },
       renderStatusTrendChart: () => { calls.push('trend'); },
+      updatePenyeliaDashboard: () => { calls.push('pie'); calls.push('trend'); },
       renderTablePage: () => { calls.push('table'); }
     });
     vm.runInContext(html.slice(start, end), context);

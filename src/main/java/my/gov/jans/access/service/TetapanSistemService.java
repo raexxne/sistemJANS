@@ -36,6 +36,7 @@ public class TetapanSistemService {
     public List<Map<String, Object>> list(String category) {
         String normalizedCategory = normalizeCategory(category);
         return repository.findAllByCategoryOrderByIdAsc(normalizedCategory).stream()
+                .filter(setting -> !STATUS.equals(normalizedCategory) || !"SEMAKAN_STAFF".equals(setting.getSettingKey()))
                 .map(setting -> toResponse(setting, false))
                 .toList();
     }
@@ -43,6 +44,7 @@ public class TetapanSistemService {
     public List<Map<String, Object>> listPublic(String category) {
         String normalizedCategory = normalizeCategory(category);
         return repository.findAllByCategoryOrderByIdAsc(normalizedCategory).stream()
+                .filter(setting -> !STATUS.equals(normalizedCategory) || !"SEMAKAN_STAFF".equals(setting.getSettingKey()))
                 .map(setting -> toResponse(setting, true))
                 .toList();
     }
@@ -107,6 +109,9 @@ public class TetapanSistemService {
                 .orElseThrow(() -> new IllegalArgumentException("Tetapan tidak ditemui"));
         if (!normalizedCategory.equals(setting.getCategory())) {
             throw new IllegalArgumentException("Kategori tetapan tidak sepadan");
+        }
+        if (STATUS.equals(normalizedCategory) && "SEMAKAN_STAFF".equals(setting.getSettingKey())) {
+            throw new IllegalArgumentException("Kod status SEMAKAN_STAFF ialah kod dalaman dan tidak boleh dipadam");
         }
         repository.delete(setting);
     }
