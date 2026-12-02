@@ -144,6 +144,10 @@ function showConfirmModal({
 }
 
 function showLoadingPopover(message = 'Memuatkan, sila tunggu...') {
+  if (window.JansLoading) {
+    return window.JansLoading.begin('action-loading', message);
+  }
+
   const old = document.querySelector('#processing-popover');
   if (old) old.remove();
 
@@ -162,7 +166,8 @@ function showLoadingPopover(message = 'Memuatkan, sila tunggu...') {
   `;
   popover.innerHTML = `
     <div class="bg-white text-center p-4 shadow" style="width: 100%; max-width: 360px; border-radius: 12px;">
-      <img src="images/water-drops.gif" alt="Memproses" class="mb-3" style="width: 72px; height: 72px; object-fit: contain;">
+      <style>@keyframes jans-loading-spin{to{transform:rotate(360deg)}}.jans-loading-fallback{width:56px;height:56px;margin:0 auto 16px;border:5px solid #dbeafe;border-top-color:#0d5ba5;border-radius:50%;animation:jans-loading-spin .8s linear infinite}</style>
+      <div class="jans-loading-fallback" role="progressbar" aria-label="Memuatkan"></div>
       <p class="mb-0 fw-semibold text-dark">${esc(message)}</p>
     </div>
   `;
@@ -939,7 +944,7 @@ async function bulkPutus(lulus) {
       confirmText: 'OK',
       type: lulus ? 'success' : 'danger',
       icon: lulus ? 'fa-check-circle' : 'fa-times-circle',
-      imageSrc: lulus ? 'images/right-decision.gif' : 'images/wrong-decision.gif',
+      icon: lulus ? 'fa-check-circle' : 'fa-circle-exclamation',
       showCancel: false
     });
   } catch (e) {
@@ -1342,7 +1347,7 @@ async function putus(id, lulus) {
       confirmText: 'OK',
       type: lulus ? 'success' : 'danger',
       icon: lulus ? 'fa-check-circle' : 'fa-times-circle',
-      imageSrc: lulus ? 'images/right-decision.gif' : 'images/wrong-decision.gif',
+      icon: lulus ? 'fa-check-circle' : 'fa-circle-exclamation',
       showCancel: false
     });
   } catch (e) {
