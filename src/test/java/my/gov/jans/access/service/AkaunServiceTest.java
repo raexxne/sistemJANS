@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import org.junit.jupiter.api.Test;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -36,6 +37,9 @@ class AkaunServiceTest {
 
         AkaunService service = new AkaunService(
                 penggunaRepository, tokenRepository, passwordEncoder, emailService);
+
+        assertThrows(IllegalStateException.class,
+                () -> service.sahkanKodDanResetKataLaluan("user@example.com", "123456"));
 
         assertEquals(1, token.getFailedAttempts());
         verify(tokenRepository).save(token);
